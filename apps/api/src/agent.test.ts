@@ -49,12 +49,12 @@ describe("multi-turn agent", () => {
     const [call] =
       await sql`SELECT result FROM agent_tool_call WHERE run_id=${runId}`;
     mealIds.push(call.result.id);
-    expect((await conversationDetail(c.id)).messages).toHaveLength(2);
+    expect((await conversationDetail(c.id)).messages).toHaveLength(3);
     await turn(c.id, "make that 200 g");
     const [item] =
       await sql`SELECT quantity FROM meal_log_item WHERE meal_log_id=${call.result.id}`;
     expect(Number(item.quantity)).toBe(200);
-    expect((await conversationDetail(c.id)).messages).toHaveLength(4);
+    expect((await conversationDetail(c.id)).messages).toHaveLength(5);
   });
   it("replays a committed tool result after a simulated crash before checkpointing", async () => {
     const c = await createConversation();
@@ -96,6 +96,9 @@ describe("multi-turn agent", () => {
     expect(Number(count.n)).toBe(1);
     const detail = await conversationDetail(c.id);
     expect(detail.runs[0].status).toBe("completed");
+    expect(
+      detail.messages.filter((m) => m.parts.some((p) => p.type === "meal")),
+    ).toHaveLength(1);
   });
   it("uses native tool calls and supplies tool results before asking the model again", async () => {
     vi.stubEnv("AI_API_KEY", "test-key");

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { itemInputSchema, type Category, type ItemInput } from "@caloriee/core";
 import { foods, defaults, savedMeals, getDiary, AppError } from "./service";
+import { foodAliases, estimateQuantity } from "./food-quantity";
 const planSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("reply"), message: z.string().max(3000) }),
   z.object({
@@ -53,12 +54,44 @@ export async function assistantPlan(
       "Photo estimates require AI_API_KEY. You can describe your meal or add foods manually for now.",
     );
   const text = message.toLowerCase();
-  if (/\?|how.*(protein|carb|fat|calor)|progress|remaining/.test(text)) {
+  const nonLogging =
+    /\b(?:don['’]t|do not|never|instead|recipe|recipes|plan|planning|tomorrow|might|maybe|hypothetical|example|save|remember|default|favorite|prefer|usually|suggest|thinking|would|could|should|if)\b/i.test(
+      text,
+    );
+  const question =
+    /\?|^(?:how|what|why|when|where|is|are|can|does|do|did|have)\b/.test(text);
+  if (question) {
+    const isDiary =
+      /\b(today|yesterday|my|did i|have i|remaining|progress)\b/.test(text);
+    if (!isDiary) {
+      const food = catalog.find(
+        (f) =>
+          foodAliases[f.name]?.some((a) =>
+            new RegExp(`\\b${a}\\b`).test(text),
+          ) || text.includes(f.name.toLowerCase()),
+      );
+      if (food)
+        return {
+          action: "reply",
+          message: `${food.name} has ${food.nutrition.calories ?? "unknown"} kcal and ${food.nutrition.protein ?? "unknown"} g protein per 100 ${food.unit}. No food was logged.`,
+        };
+      return {
+        action: "reply",
+        message:
+          "Which food would you like nutrition information about? No food was logged.",
+      };
+    }
     return {
       action: "reply",
-      message: `You've logged ${Math.round(diary.totals.calories ?? 0)} kcal, ${Math.round(diary.totals.protein ?? 0)} g protein, ${Math.round(diary.totals.carbs ?? 0)} g carbs and ${Math.round(diary.totals.fat ?? 0)} g fat for this day.${diary.target ? ` Your calorie target is ${diary.target.calories} kcal.` : ""}${Object.values(diary.incomplete).some(Boolean) ? " Some nutrition values are missing; these are known subtotals." : ""}`,
+      message: `You've logged ${Math.round(diary.totals.calories ?? 0)} kcal, ${Math.round(diary.totals.protein ?? 0)} g protein, ${Math.round(diary.totals.carbs ?? 0)} g carbs and ${Math.round(diary.totals.fat ?? 0)} g fat for this day.${Object.values(diary.incomplete).some(Boolean) ? " Some nutrition is missing; these are known subtotals." : ""}`,
     };
   }
+  if (nonLogging)
+    return {
+      action: "reply",
+      message:
+        "Nothing was logged. Use the food library for defaults or the saved-meal editor for recipes and plans. I can log food descriptions directly when you describe a meal.",
+    };
   if (/^(change|update|set|replace|remove|delete)\b/.test(text)) {
     const matching = diary.meals
       .flatMap((m) => m.items.map((i) => ({ m, i })))
@@ -118,42 +151,7 @@ export async function assistantPlan(
   }
   const items: ItemInput[] = [];
   const descriptions: string[] = [];
-  const synonyms: Record<string, string[]> = {
-    "Greek yogurt": ["greek yogurt", "yogurt"],
-    "Mixed berries": ["mixed berries", "berries"],
-    Banana: ["banana"],
-    "Honey oat granola": ["granola", "cereal"],
-    "Chicken breast, grilled": ["chicken"],
-    "Brown rice, cooked": ["rice"],
-    Avocado: ["avocado"],
-    "Mixed salad greens": ["salad", "greens"],
-    "Salmon, cooked": ["salmon"],
-    "Broccoli, steamed": ["broccoli"],
-    "Whole wheat bread": ["toast", "bread"],
-    "Turkey breast": ["turkey"],
-    Apple: ["apple"],
-    "Oat milk, unsweetened": ["oat milk"],
-    "Egg, cooked": ["egg", "eggs"],
-    "Pasta, cooked": ["pasta"],
-  };
-  const typical: Record<string, number> = {
-    "Greek yogurt": 150,
-    "Mixed berries": 30,
-    Banana: 118,
-    "Honey oat granola": 30,
-    "Chicken breast, grilled": 150,
-    "Brown rice, cooked": 150,
-    Avocado: 70,
-    "Mixed salad greens": 100,
-    "Salmon, cooked": 140,
-    "Broccoli, steamed": 100,
-    "Whole wheat bread": 40,
-    "Turkey breast": 100,
-    Apple: 180,
-    "Oat milk, unsweetened": 200,
-    "Egg, cooked": 50,
-    "Pasta, cooked": 180,
-  };
+  const synonyms = foodAliases;
   for (const [name, aliases] of Object.entries(synonyms)) {
     const alias = aliases.find((a) => new RegExp(`\\b${a}\\b`).test(text));
     if (!alias) continue;
@@ -168,10 +166,12 @@ export async function assistantPlan(
         `(\\d+(?:\\.\\d+)?)\\s*(g|grams?|ml|milliliters?)\\s*(?:of\\s+)?${escaped}`,
       ),
     );
-    const count = text.match(
-      new RegExp(`(\\d+|two|three|one|a|an)\\s+${escaped}\\b`),
-    );
-    let quantity = typical[name];
+    const clause =
+      text
+        .split(/\band\b|\bwith\b|,/)
+        .find((c) => new RegExp(`\\b${escaped}\\b`).test(c)) ?? text;
+    const estimate = estimateQuantity(name, clause)!;
+    let quantity = estimate.quantity;
     if (measured) {
       const unit = measured[2].startsWith("m") ? "ml" : "g";
       if (unit !== food.unit)
@@ -180,15 +180,6 @@ export async function assistantPlan(
           message: `${food.name} uses ${food.unit}. Please give an amount in ${food.unit}; I won't assume grams and milliliters are interchangeable.`,
         };
       quantity = Number(measured[1]);
-    } else if (
-      count &&
-      ["Banana", "Apple", "Egg, cooked", "Whole wheat bread"].includes(name)
-    ) {
-      const n =
-        ({ one: 1, two: 2, three: 3, a: 1, an: 1 } as Record<string, number>)[
-          count[1]
-        ] ?? Number(count[1]);
-      quantity *= n;
     }
     const estimated = !measured;
     items.push({
@@ -196,9 +187,7 @@ export async function assistantPlan(
       quantity,
       unit: food.unit,
       quantitySource: estimated ? "ai_estimated" : "user_provided",
-      quantityNotes: estimated
-        ? "Local helper estimate of a typical edible portion; adjust if needed."
-        : null,
+      quantityNotes: estimated ? estimate.notes : null,
     });
     descriptions.push(
       `${food.name}: ${quantity} ${food.unit}${estimated ? " (estimated)" : ""}`,
@@ -210,15 +199,6 @@ export async function assistantPlan(
       message:
         "I can log foods in your library and saved meals in local helper mode. Try “150 g of Greek yogurt and 30 g of berries” or “half my yogurt bowl.” Connect an AI API key for broader meal and photo estimates.",
     };
-  if (
-    /\b(don't|do not|not to|never)\b/.test(text) ||
-    !/(?:^(?:please )?(?:log|add)\b|\bi (?:ate|had)\b)/.test(text)
-  )
-    return {
-      action: "reply",
-      message:
-        "Would you like to log that? Say “log” and include the food and quantity.",
-    };
   const clauses = text.split(/\band\b|\bwith\b|,/).filter(Boolean);
   for (const clause of clauses) {
     let rest = clause;
@@ -227,7 +207,7 @@ export async function assistantPlan(
         rest = rest.replace(new RegExp(`\\b${alias}\\b`, "g"), " ");
     rest = rest
       .replace(
-        /\b(?:i|ate|had|log|add|please|a|an|the|my|some|bowl|cup|of|for|breakfast|lunch|dinner|snack|g|grams?|ml|milliliters?|one|two|three|half|medium|small|large)\b/g,
+        /\b(?:i|just|ate|eaten|had|log|add|please|a|an|the|my|some|bowl|cup|of|for|breakfast|lunch|dinner|snack|g|grams?|ml|milliliters?|one|two|three|half|medium|small|large)\b/g,
         " ",
       )
       .replace(/[0-9.\s]/g, "");

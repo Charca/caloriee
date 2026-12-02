@@ -152,33 +152,46 @@ export async function createSavedMeal(
     await db`INSERT INTO saved_meal_item(saved_meal_id,food_id,quantity,position) VALUES(${r.id},${i.foodId},${i.quantity},${position})`;
   return { id: r.id };
 }
+async function readLoggedMeal(r: any, db: Query): Promise<Meal> {
+  const rows =
+    await db`SELECT * FROM meal_log_item WHERE meal_log_id=${r.id} ORDER BY position`;
+  const items = rows.map(
+    (i) =>
+      ({
+        ...i,
+        quantity: Number(i.quantity),
+        nutrition: scaleNutrition(i.snapshot.nutrition, Number(i.quantity)),
+      }) as LogItem,
+  );
+  const totals = totalNutrition(items.map((i) => i.nutrition));
+  return {
+    id: r.id,
+    name: r.name,
+    category: r.category,
+    localDate: r.localDate,
+    version: r.version,
+    items,
+    nutrition: totals.nutrition,
+    incomplete: totals.incomplete,
+  };
+}
+export async function getMeal(
+  id: string,
+  db: Query = sql,
+): Promise<Meal | null> {
+  z.uuid().parse(id);
+  const [r] =
+    await db`SELECT *,local_date::text AS local_date FROM meal_log WHERE id=${id} AND user_id=${userId}`;
+  return r ? readLoggedMeal(r, db) : null;
+}
+
 export async function getDiary(date: string): Promise<Diary> {
   const u = await user();
   const logs =
     await sql`SELECT *,local_date::text AS local_date FROM meal_log WHERE user_id=${userId} AND local_date=${date} ORDER BY eaten_at,created_at`;
   const meals: Meal[] = await Promise.all(
     logs.map(async (r) => {
-      const rows =
-        await sql`SELECT * FROM meal_log_item WHERE meal_log_id=${r.id} ORDER BY position`;
-      const items = rows.map(
-        (i) =>
-          ({
-            ...i,
-            quantity: Number(i.quantity),
-            nutrition: scaleNutrition(i.snapshot.nutrition, Number(i.quantity)),
-          }) as LogItem,
-      );
-      const totals = totalNutrition(items.map((i) => i.nutrition));
-      return {
-        id: r.id,
-        name: r.name,
-        category: r.category,
-        localDate: r.localDate,
-        version: r.version,
-        items,
-        nutrition: totals.nutrition,
-        incomplete: totals.incomplete,
-      };
+      return readLoggedMeal(r, sql);
     }),
   );
   const [target] =

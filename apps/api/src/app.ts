@@ -29,6 +29,7 @@ import {
   mutate,
   setTarget,
   getFood,
+  getMeal,
   updateLoggedItem,
   removeLoggedItem,
 } from "./service";
@@ -211,6 +212,11 @@ app.post("/api/saved-meals/:id/log", async (c) => {
     ),
     201,
   );
+});
+app.get("/api/meals/:id", async (c) => {
+  const meal = await getMeal(c.req.param("id"));
+  if (!meal) throw new AppError(404, "Meal not found");
+  return c.json(meal);
 });
 app.post("/api/meals", async (c) => {
   const input = mealInputSchema.parse(await c.req.json());

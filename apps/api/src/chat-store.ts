@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { submitMessageSchema, type ChatPart } from "@caloriee/core/chat";
-import { sql, userId, AppError } from "./service";
+import { sql, userId, AppError, getMeal } from "./service";
 import type { Query } from "@caloriee/db";
 import type { ConversationDetail, ChatMessage, AgentRun } from "@caloriee/core";
 export async function ownConversation(
@@ -48,8 +48,23 @@ export async function conversationDetail(
     await sql`SELECT id,sequence,role,parts,created_at FROM chat_message WHERE conversation_id=${id} AND sequence<${before ?? 2147483647} ORDER BY sequence DESC LIMIT 61`;
   const runs =
     await sql`SELECT id,status,error,partial_text,changed_diary,created_at,step_count FROM agent_run WHERE conversation_id=${id} ORDER BY created_at DESC LIMIT 20`;
+  const mealIds = [
+    ...new Set(
+      rows
+        .slice(0, 60)
+        .flatMap((r) =>
+          (r.parts as ChatPart[]).flatMap((p) =>
+            p.type === "meal" ? [p.mealId] : [],
+          ),
+        ),
+    ),
+  ];
+  const meals = Object.fromEntries(
+    await Promise.all(mealIds.map(async (id) => [id, await getMeal(id)])),
+  );
   return {
     id: c.id,
+    meals,
     title: c.title,
     createdAt: c.createdAt,
     updatedAt: c.updatedAt,

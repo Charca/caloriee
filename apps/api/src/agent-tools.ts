@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   mealInputSchema,
+  itemInputSchema,
   quantitySchema,
   dateSchema,
   categories,
@@ -19,7 +20,35 @@ import {
   AppError,
   userId,
 } from "./service";
+import { estimateQuantity } from "./food-quantity";
+const agentMealInput = mealInputSchema.omit({ channel: true }).extend({
+  items: z
+    .array(
+      z.object({...itemInputSchema.shape,
+        quantity: quantitySchema.optional(),
+        portionHint: z.string().max(300).optional(),
+      }),
+    )
+    .min(1)
+    .max(50),
+});
 const tools = {
+  estimate_food_quantity: {
+    description:
+      "Estimate a typical edible quantity for a known food. Sizes are quantity hints, not separate catalog products. This read-only tool returns g/ml and assumptions; follow it with log_meal without asking for confirmation.",
+    schema: z.object({ foodId: z.uuid(), description: z.string().max(300) }),
+    write: false,
+    run: async (a: any, db: Query) => {
+      const food = await getFood(a.foodId, db);
+      const estimate = estimateQuantity(food.name, a.description);
+      return estimate
+        ? { ...estimate, unit: food.unit }
+        : {
+            error:
+              "No standard portion available. Infer a reasonable quantity, mark it estimated, and allow correction in the meal card.",
+          };
+    },
+  },
   search_foods: {
     description:
       "Search the local food library. Find exact foods and their canonical g/ml units before logging.",
@@ -59,11 +88,34 @@ const tools = {
   },
   log_meal: {
     description:
-      "Log an explicitly requested meal. Nutrition comes from catalog foods; quantity estimates must be identified. One-off estimated food nutrition is per 100 g/ml. Returns stable meal/item IDs for follow-up edits.",
-    schema: mealInputSchema.omit({ channel: true }),
+      "Log food descriptions and lists immediately unless context indicates a question or another intent. Missing quantities use standard estimates; omit quantity and supply a portionHint for common foods. Never ask for confirmation just because weight was unspecified. Nutrition comes from catalog foods; quantity estimates must be identified. One-off estimated food nutrition is per 100 g/ml. Returns stable meal/item IDs for follow-up edits.",
+    schema: agentMealInput,
     write: true,
     run: async (a: any, db: Query) => {
-      const result = await createMeal({ ...a, channel: "assistant" }, db);
+      const itemsInput = await Promise.all(
+        a.items.map(async (i: any) => {
+          if (i.quantity !== undefined) return i;
+          const food = i.foodId ? await getFood(i.foodId, db) : i.estimate;
+          const estimate = estimateQuantity(food.name, i.portionHint ?? "");
+          if (!estimate)
+            throw new AppError(
+              400,
+              "Provide a labeled quantity estimate for this food",
+            );
+          return {
+            ...i,
+            quantity: estimate.quantity,
+            quantitySource: "ai_estimated",
+            quantityNotes: estimate.notes,
+          };
+        }),
+      );
+      const input = mealInputSchema.parse({
+        ...a,
+        items: itemsInput,
+        channel: "assistant",
+      });
+      const result = await createMeal(input, db);
       const items =
         await db`SELECT id,food_id,quantity,unit FROM meal_log_item WHERE meal_log_id=${result.id} ORDER BY position`;
       return { ...result, version: 1, items };

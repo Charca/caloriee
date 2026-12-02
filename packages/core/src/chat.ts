@@ -13,7 +13,9 @@ export const submitMessageSchema = z.object({
 });
 export type SubmitMessage = z.infer<typeof submitMessageSchema>;
 export type ChatPart =
-  { type: "text"; text: string } | { type: "image"; attachmentId: string };
+  | { type: "text"; text: string }
+  | { type: "image"; attachmentId: string }
+  | { type: "meal"; mealId: string };
 export type ChatMessage = {
   id: string;
   sequence: number;
@@ -38,6 +40,7 @@ export type AgentRun = {
   progress?: string;
 };
 export type ConversationDetail = Conversation & {
+  meals: Record<string, import("./index").Meal | null>;
   messages: ChatMessage[];
   runs: AgentRun[];
   hasMore: boolean;
