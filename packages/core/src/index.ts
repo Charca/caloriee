@@ -162,3 +162,11 @@ export function scaleQuantity(
 ): number {
   return new Decimal(quantity).mul(servings).div(yieldCount).toNumber();
 }
+export type {
+  ChatPart,
+  ChatMessage,
+  Conversation,
+  AgentRun,
+  ConversationDetail,
+  SubmitMessage,
+} from "./chat";

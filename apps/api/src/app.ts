@@ -40,6 +40,7 @@ import {
   extractLabel,
 } from "./providers";
 import { assistantPlan } from "./assistant";
+import { chatRoutes } from "./chat-routes";
 export const app = new Hono();
 app.use(
   "*",
@@ -356,4 +357,5 @@ app.get("/api/history", async (c) => {
     await sql`SELECT DISTINCT local_date::text AS date FROM meal_log WHERE user_id=${userId} AND local_date BETWEEN ${end}::date-6 AND ${end}::date ORDER BY date`;
   return c.json(await Promise.all(rows.map((r) => getDiary(r.date))));
 });
+app.route("/api", chatRoutes);
 app.notFound((c) => c.json({ error: "Endpoint not found" }, 404));
