@@ -53,6 +53,7 @@ import {
   type Nutrition,
 } from "@caloriee/core";
 import { api } from "./api";
+import { ChatPanel } from "./ChatPanel";
 import { Mascot } from "./Mascot";
 import "./styles.css";
 type View = "home" | "insights" | "foods" | "saved" | "settings";
@@ -220,14 +221,9 @@ function App() {
     item: LogItem;
   } | null>(null);
   const [draft, setDraft] = useState("");
-  const [chat, setChat] = useState<
-    { role: "user" | "assistant"; text: string }[]
-  >([]);
-  const [chatBusy, setChatBusy] = useState(false);
   const [chatImage, setChatImage] = useState<string>();
   const [chatOpen, setChatOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const chatBottom = useRef<HTMLDivElement>(null);
   const [savedServings, setSavedServings] = useState<Record<string, number>>(
     {},
   );
@@ -286,12 +282,6 @@ function App() {
         .then(setHistory)
         .catch((e) => setError(e.message));
   }, [view, date, diary]);
-  useEffect(() => {
-    chatBottom.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "nearest",
-    });
-  }, [chat, chatBusy]);
   useEffect(() => {
     if (provider === "local")
       setResults(
@@ -434,34 +424,6 @@ function App() {
         }),
       `${m.name} added to ${category}`,
     );
-  };
-  const sendChat = async (text = draft) => {
-    if (!text.trim() || chatBusy) return;
-    setChat((prev) => [...prev, { role: "user", text }]);
-    setDraft("");
-    setChatBusy(true);
-    const image = chatImage;
-    setChatImage(undefined);
-    try {
-      const result = await api("/assistant", {
-        message: text,
-        date,
-        category,
-        ...(image ? { image } : {}),
-      });
-      setChat((prev) => [...prev, { role: "assistant", text: result.message }]);
-      if (result.logged) {
-        await refresh();
-        setExpanded([...categories]);
-      }
-    } catch (e) {
-      setChat((prev) => [
-        ...prev,
-        { role: "assistant", text: (e as Error).message },
-      ]);
-    } finally {
-      setChatBusy(false);
-    }
   };
   const photo = () => {
     setChatOpen(true);
@@ -1449,177 +1411,20 @@ function App() {
           </>
         )}
       </main>
-      <button
-        className="mobile-chat-toggle"
-        aria-label="Open Caloriee assistant"
-        onClick={() => setChatOpen(!chatOpen)}
-      >
-        <Sparkles size={21} />
-      </button>
-      <aside className={`assistant-panel ${chatOpen ? "mobile-open" : ""}`}>
-        <div className="assistant-header">
-          <div className="assistant-brand">
-            <Sparkles size={24} />
-            <strong>
-              Caloriee <span>AI</span>
-            </strong>
-          </div>
-          <IconButton
-            label="Close assistant"
-            className="mobile-close"
-            onClick={() => setChatOpen(false)}
-          >
-            <X size={18} />
-          </IconButton>
-          <span className="assistant-status">
-            <span />
-            {diary?.assistantMode === "ai"
-              ? "Your daily copilot"
-              : "Local helper"}
-          </span>
-        </div>
-        <div className={`assistant-body ${chat.length ? "has-chat" : ""}`}>
-          {chat.length === 0 ? (
-            <>
-              <div className="assistant-welcome">
-                <div className="mascot-glow" />
-                <Mascot />
-                <h2>
-                  A little help,
-                  <br />a healthier you.
-                </h2>
-                <p>
-                  Your meals, your goals, your everyday.
-                  <br />
-                  Let’s make tracking feel effortless.
-                </p>
-              </div>
-              <div className="suggestions">
-                <button onClick={photo}>
-                  <Camera size={18} />
-                  <span>Log a meal from a photo</span>
-                  <Plus size={14} />
-                </button>
-                <button
-                  onClick={() =>
-                    setDraft("Log 150 g of Greek yogurt and 30 g of berries")
-                  }
-                >
-                  <PenLine size={18} />
-                  <span>“Yogurt and berries for breakfast”</span>
-                  <Plus size={14} />
-                </button>
-                <button onClick={() => sendChat("How is my protein today?")}>
-                  <ChartNoAxesColumn size={18} />
-                  <span>How’s my protein today?</span>
-                  <Plus size={14} />
-                </button>
-                <button onClick={() => sendChat("Log half my yogurt bowl")}>
-                  <BookOpen size={18} />
-                  <span>Add half my usual yogurt bowl</span>
-                  <Plus size={14} />
-                </button>
-              </div>
-              <div className="assistant-tip">
-                <Sparkles size={14} />
-                <p>
-                  {diary?.assistantMode === "ai"
-                    ? "Your usual foods, already remembered."
-                    : "Try the local helper with your food library. Connect an AI key for broader estimates."}
-                </p>
-              </div>
-            </>
-          ) : (
-            <div className="chat-messages">
-              {chat.map((m, i) => (
-                <div key={i} className={`chat-message ${m.role}`}>
-                  <span>
-                    {m.role === "assistant" ? <Sparkles size={14} /> : null}
-                    {m.role === "assistant" ? "Caloriee" : "You"}
-                  </span>
-                  <p>{m.text}</p>
-                </div>
-              ))}
-              {chatBusy && (
-                <div className="chat-thinking">
-                  <LoaderCircle size={15} className="spin" />
-                  Putting your meal together…
-                </div>
-              )}
-              <div ref={chatBottom} />
-            </div>
-          )}
-        </div>
-        <div className="composer-wrap">
-          <form
-            className="composer"
-            onSubmit={(e) => {
-              e.preventDefault();
-              sendChat();
-            }}
-          >
-            {chatImage && (
-              <div className="image-attachment">
-                <img src={chatImage} alt="Meal attachment" />
-                <span>Photo attached</span>
-                <IconButton
-                  label="Remove attached photo"
-                  onClick={() => setChatImage(undefined)}
-                >
-                  <X size={14} />
-                </IconButton>
-              </div>
-            )}
-            <textarea
-              aria-label="Message Caloriee"
-              placeholder="Log a meal or ask a little question…"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  sendChat();
-                }
-              }}
-            />
-            <div className="composer-footer">
-              <div>
-                <IconButton label="Attach meal photo" onClick={photo}>
-                  <ImageIcon size={19} />
-                </IconButton>
-                <label className="chat-category">
-                  <select
-                    aria-label="Assistant meal category"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value as Category)}
-                  >
-                    {categories.map((c) => (
-                      <option key={c} value={c}>
-                        {title(c)}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={12} />
-                </label>
-              </div>
-              <button
-                className="send-button"
-                aria-label="Send message"
-                disabled={chatBusy || !draft.trim()}
-              >
-                {chatBusy ? (
-                  <LoaderCircle className="spin" size={17} />
-                ) : (
-                  <Send size={17} />
-                )}
-              </button>
-            </div>
-          </form>
-          <p className="composer-disclaimer">
-            A helpful estimate. Always yours to adjust.
-          </p>
-        </div>
-      </aside>
+      <ChatPanel
+        date={date}
+        category={category}
+        setCategory={setCategory}
+        mode={diary?.assistantMode ?? "local"}
+        draft={draft}
+        setDraft={setDraft}
+        image={chatImage}
+        setImage={setChatImage}
+        open={chatOpen}
+        setOpen={setChatOpen}
+        photo={photo}
+        onDiaryChanged={refresh}
+      />
       <input
         hidden
         type="file"

@@ -1,8 +1,8 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
-const base=process.env.WEB_URL??'http://127.0.0.1:5173';
-const apiBase=process.env.API_URL??'http://127.0.0.1:3001/api';
+const base=process.env.WEB_URL??'http://127.0.0.1:5174';
+const apiBase=process.env.API_URL??'http://127.0.0.1:3003/api';
 const browser=await chromium.launch({headless:true});
 const page=await browser.newPage({viewport:{width:1536,height:1024}});
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -10,7 +10,7 @@ const testDate='2097-12-01';
 const getDiary=async()=>fetch(`${apiBase}/diary?date=${testDate}`).then(r=>r.json());
 const before=await getDiary();
 assert.equal(before.meals.length,0,'Reserved E2E test day must be empty');
-const createdSaved=[];
+const createdSaved=[];const conversationIds=new Set();
 try{
  await mkdir('output/playwright',{recursive:true});
  await page.goto(base);
@@ -40,10 +40,14 @@ try{
  await page.getByRole('button',{name:'Send message',exact:true}).click();
  await page.getByText(/Added to snack:/).waitFor();
  d=await getDiary();assert.equal(d.meals.length,2);const aiMeal=d.meals.find(m=>m.category==='snack');assert.equal(aiMeal.items.length,2);assert.equal(aiMeal.items[0].quantity,150);
+ conversationIds.add(await page.getByLabel('Conversation history').inputValue());
  await page.getByRole('textbox',{name:'Message Caloriee'}).fill('change banana to 160 g');
  await page.getByRole('button',{name:'Send message',exact:true}).click();await page.getByText('Updated Banana to 160 g.',{exact:true}).waitFor();
  d=await getDiary();assert.equal(d.meals.find(m=>m.category==='breakfast').items[0].quantity,160);
  await page.reload();await page.getByRole('heading',{name:/Good .*Maxi/}).waitFor();await page.getByLabel('Diary date').fill(testDate);await page.getByLabel('Quantity for Banana').waitFor();assert.equal(await page.getByLabel('Quantity for Banana').inputValue(),'160');
+ const originalConversation=await page.getByLabel('Conversation history').inputValue();assert.ok(await page.getByText('Updated Banana to 160 g.',{exact:true}).isVisible(),'Chat must survive reload');
+ await page.getByRole('button',{name:'New conversation',exact:true}).click();await page.getByRole('textbox',{name:'Message Caloriee'}).fill('How is my protein today?');await page.getByRole('button',{name:'Send message',exact:true}).click();await page.getByText(/You've logged/).waitFor();const secondConversation=await page.getByLabel('Conversation history').inputValue();conversationIds.add(secondConversation);assert.notEqual(secondConversation,originalConversation);
+ await page.getByLabel('Conversation history').selectOption(originalConversation);await page.getByText('Updated Banana to 160 g.',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Switch to dark mode',exact:true}).click();await page.waitForTimeout(900);await page.screenshot({path:'output/playwright/dark.png',fullPage:true});
  await page.getByRole('button',{name:'Switch to light mode',exact:true}).click();
  await page.getByRole('button',{name:'Food library',exact:true}).click();await page.getByRole('textbox',{name:'Filter food library'}).fill('Greek yogurt');await page.getByRole('button',{name:'Set default for Greek yogurt (2%)',exact:true}).waitFor();
@@ -64,5 +68,6 @@ try{
  const diary=await getDiary();
  for(const m of diary.meals)await fetch(`${apiBase}/meals/${m.id}?version=${m.version}`,{method:'DELETE',headers:{'Idempotency-Key':crypto.randomUUID()}});
  for(const id of createdSaved)await fetch(`${apiBase}/saved-meals/${id}`,{method:'DELETE'});
+ for(const id of conversationIds)await fetch(`${apiBase}/conversations/${id}`,{method:'DELETE'});
  await browser.close();
 }

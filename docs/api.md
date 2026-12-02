@@ -115,4 +115,8 @@ Assistant request:
 }
 ```
 
-Assistant responses contain `{message, logged}`. `logged` also indicates successful edits and removals so clients know to refresh the diary. An optional `image` is a JPEG, PNG or WebP base64 data URL; image requests require a configured vision-capable AI provider. Label extraction accepts `{image}` and returns a food draft for review. Images are not stored in the database.
+Assistant responses contain `{message, logged}`. `logged` also indicates successful edits and removals so clients know to refresh the diary. An optional `image` is a JPEG, PNG or WebP base64 data URL; image requests require a configured vision-capable AI provider. Label extraction accepts `{image}` and returns a food draft for review. Meal chat images are stored as conversation attachments; label extraction images are not persisted.
+
+## Persistent conversations
+
+Use the conversation/message/run endpoints documented in [the chat agent guide](chat-agent.md#endpoints) for multi-turn sessions. `/assistant` remains a compatibility endpoint; it creates a durable conversation keyed by its Idempotency-Key and waits for the result. New clients should submit messages and observe SSE snapshots instead.

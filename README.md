@@ -71,7 +71,7 @@ AI_BASE_URL=https://api.openai.com/v1
 AI_MODEL=gpt-4.1-mini
 ```
 
-The integration uses an OpenAI-compatible chat completions endpoint supporting JSON output. Photo and label features require a vision-capable model. The provider receives the relevant food library, saved meals, selected diary, prompt, and any attached image. Images are sent for processing and are not persisted by Caloriee. Never commit API keys.
+The integration uses an OpenAI-compatible chat completions endpoint supporting native tool calling and streamed responses. Label extraction also requires JSON output. Photo and label features require a vision-capable model. The provider receives the relevant food library, saved meals, selected diary, prompt, and any attached image. Meal chat images are retained with their conversation in PostgreSQL; nutrition-label extraction images are processed without being saved. Never commit API keys.
 
 Without an AI key, a clearly labeled **local helper** supports common seeded foods and saved meals. Examples:
 
@@ -92,16 +92,15 @@ npm run build
 npm test
 ```
 
-API integration tests require a migrated, seeded local database. They exercise real PostgreSQL transactions and clean up their records. They use reserved test dates in July 2098; do not use those dates for personal logs in this development database.
+`npm test` automatically prepares an isolated `caloriee_test` database. Integration tests exercise real PostgreSQL transactions and clean up their records.
 
-With the development servers running:
+Browser tests use dedicated test servers and the separate `caloriee_e2e_test` database. See [the chat agent guide](docs/chat-agent.md#automated-tests) for setup commands. Run `npx playwright install chromium` once if needed. Screenshots are saved under ignored `output/playwright/`.
 
-```sh
-npx playwright install chromium
-npm run test:e2e
-```
+## Persistent conversations
 
-The browser test uses December 1, 2097 as an empty test day, cleans up its logs, archives its test recipe, and writes desktop, dark, and mobile screenshots under ignored `output/playwright/`. It tests local-helper behavior; run with `AI_API_KEY` empty. `WEB_URL` and `API_URL` can override its server URLs.
+Chat history now survives refreshes and browser sessions. Use the conversation selector to resume an earlier chat or the plus button to start another. The assistant executes typed tools through a background worker, with retry-safe actions, cancellation, reconnectable streaming, and bounded model context. Photos sent in chat are persisted with their messages.
+
+Read [the chat agent implementation guide](docs/chat-agent.md) for the tables, request flow, failure recovery, limits, and a commit-by-commit walkthrough. Archiving hides a conversation while retaining its records.
 
 ## Data model and API
 
