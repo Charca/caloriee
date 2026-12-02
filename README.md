@@ -45,6 +45,7 @@ Turborepo coordinates development, builds, type checks, and tests. npm workspace
 - Read a nutrition-label photo into an editable food form when an AI key is configured. Saving requires reviewing the extracted values.
 - Save a logged meal or build a recipe, edit its ingredients and yield, log fractional servings, and archive it.
 - Effective-dated calorie and macro goals.
+- Default food-list logging with labeled portion estimates and editable meal cards in chat. Sliders preview nutrition and save on release; exact quantities, product replacement and removal use the diary APIs.
 - Assistant meal logging, quantity edits, item removal, saved-meal logging, and intake questions. The AI provider additionally supports broader descriptions, food replacement, and photo estimates.
 - Historical nutrition snapshots, transactional writes, mutation idempotency, and version checks for diary edits.
 - Mobile assistant drawer, accessible native dialogs, keyboard controls, and remembered theme preference.
@@ -75,6 +76,7 @@ The integration uses an OpenAI-compatible chat completions endpoint supporting n
 
 Without an AI key, a clearly labeled **local helper** supports common seeded foods and saved meals. Examples:
 
+- `A banana, a bowl of berries, and half an avocado`
 - `Log 150 g of Greek yogurt and 30 g of berries`
 - `I ate a banana`
 - `Log half my yogurt bowl`

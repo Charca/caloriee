@@ -351,7 +351,13 @@ export async function updateLoggedItem(
   db: Query,
   mealId: string,
   itemId: string,
-  input: { version: number; quantity: number; foodId?: string },
+  input: {
+    version: number;
+    quantity: number;
+    foodId?: string;
+    quantitySource?: "user_provided" | "ai_estimated";
+    quantityNotes?: string | null;
+  },
 ) {
   await ownMeal(mealId, input.version, db);
   const [item] =
@@ -361,7 +367,7 @@ export async function updateLoggedItem(
     const food = await getFood(input.foodId, db);
     await db`UPDATE meal_log_item SET food_id=${food.id},snapshot=${db.json(snapshotFood(food))},unit=${food.unit},nutrition_estimated=${food.source === "ai_estimate"},source_saved_meal_id=NULL WHERE id=${itemId}`;
   }
-  await db`UPDATE meal_log_item SET quantity=${input.quantity},quantity_source='user_provided',quantity_notes=NULL WHERE id=${itemId}`;
+  await db`UPDATE meal_log_item SET quantity=${input.quantity},quantity_source=${input.quantitySource ?? "user_provided"},quantity_notes=${input.quantitySource === "ai_estimated" ? (input.quantityNotes ?? "Estimated portion") : null} WHERE id=${itemId}`;
   await db`UPDATE meal_log SET version=version+1,updated_at=now() WHERE id=${mealId}`;
   return { ok: true };
 }

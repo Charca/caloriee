@@ -3498,3 +3498,279 @@ select {
 .assistant-body .chat-messages {
   padding-bottom: 20px;
 }
+.chat-meal-card {
+  border: 1px solid #dfd0ee;
+  border-radius: 14px;
+  background: var(--card);
+  padding: 15px;
+  color: var(--text);
+  box-shadow: 0 4px 15px #8750db08;
+  margin-top: 5px;
+  min-width: 0;
+}
+.chat-meal-card > header {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  justify-content: space-between;
+}
+.chat-meal-card > header > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.meal-card-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--purple);
+  font-weight: 550;
+}
+.chat-meal-card > header strong {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.meal-card-date {
+  font-size: 10px;
+  color: var(--muted);
+}
+.meal-card-nutrition {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 11px;
+  padding: 13px 0;
+  margin-top: 3px;
+  border-bottom: 1px solid var(--line);
+}
+.meal-card-nutrition > strong {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 18px;
+  letter-spacing: -0.4px;
+  color: var(--purple);
+}
+.meal-card-nutrition small {
+  font-size: 11px;
+  font-weight: 450;
+  letter-spacing: 0;
+}
+.meal-card-nutrition > span {
+  font-size: 10px;
+  color: var(--subtle);
+}
+.meal-card-item {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+}
+.meal-card-item-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.meal-card-item-heading > span {
+  font-size: 22px;
+}
+.meal-card-item-heading > div {
+  flex: 1;
+  min-width: 0;
+}
+.meal-card-item-heading strong {
+  font-size: 12px;
+  font-weight: 550;
+  display: block;
+}
+.meal-card-item-heading small {
+  font-size: 10px;
+  color: var(--muted);
+}
+.meal-card-item-heading > .icon-button {
+  width: 23px;
+  height: 23px;
+}
+.meal-card-amount {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+}
+.meal-card-amount label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 11px;
+  color: var(--subtle);
+}
+.meal-card-amount label > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--input);
+  padding: 5px 8px;
+}
+.meal-card-amount input {
+  width: 49px;
+  font-size: 13px;
+  text-align: right;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.meal-card-amount label span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.meal-card-amount > .text-button {
+  font-size: 11px;
+  white-space: nowrap;
+  gap: 3px;
+}
+.meal-card-slider {
+  width: 100%;
+  accent-color: var(--purple);
+  height: 22px;
+  margin: 12px 0 0;
+  cursor: pointer;
+}
+.meal-card-assumptions {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.chat-meal-card > footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--muted);
+  padding-top: 11px;
+}
+.chat-meal-card > footer > svg {
+  color: var(--purple);
+}
+.chat-meal-card.removed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  box-shadow: none;
+}
+.meal-card-error {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px;
+  background: var(--soft);
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.6;
+  margin-top: 12px;
+}
+.meal-card-error button {
+  background: none;
+  border: 0;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--purple);
+  white-space: nowrap;
+}
+.meal-card-replace {
+  background: var(--input);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  margin-top: 12px;
+}
+.meal-card-replace > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  font-size: 12px;
+}
+.meal-card-replace > input {
+  font-size: 12px;
+  padding: 9px;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--card);
+  margin-top: 7px;
+}
+.meal-card-foods {
+  max-height: 180px;
+  overflow: auto;
+}
+.meal-card-foods > button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 3px;
+  text-align: left;
+}
+.meal-card-foods > button:hover {
+  background: var(--soft);
+}
+.meal-card-foods > button > span {
+  font-size: 18px;
+}
+.meal-card-foods strong {
+  font-size: 11px;
+  display: block;
+}
+.meal-card-foods small {
+  font-size: 9px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.chat-message .meal-card-replace > p {
+  background: none;
+  border: 0;
+  padding: 8px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+.chat-meal-card .is-saving {
+  opacity: 0.8;
+}
+[data-theme="dark"] .chat-meal-card {
+  border-color: #50395f;
+}
+@media (max-width: 440px) {
+  .chat-meal-card {
+    padding: 12px;
+  }
+  .meal-card-amount {
+    gap: 7px;
+  }
+  .meal-card-amount label {
+    gap: 5px;
+  }
+  .meal-card-amount input {
+    width: 43px;
+  }
+  .meal-card-nutrition {
+    gap: 6px 9px;
+  }
+  .meal-card-nutrition > span {
+    font-size: 10px;
+  }
+}

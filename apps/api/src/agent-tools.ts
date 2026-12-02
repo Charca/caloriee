@@ -24,7 +24,8 @@ import { estimateQuantity } from "./food-quantity";
 const agentMealInput = mealInputSchema.omit({ channel: true }).extend({
   items: z
     .array(
-      z.object({...itemInputSchema.shape,
+      z.object({
+        ...itemInputSchema.shape,
         quantity: quantitySchema.optional(),
         portionHint: z.string().max(300).optional(),
       }),
@@ -54,7 +55,22 @@ const tools = {
       "Search the local food library. Find exact foods and their canonical g/ml units before logging.",
     schema: z.object({ query: z.string().max(180) }),
     write: false,
-    run: async (a: any) => foods(a.query),
+    run: async (a: any) => {
+      const found = await foods(a.query);
+      if (found.length) return found;
+      const canonical = a.query
+        .toLowerCase()
+        .replace(
+          /\b(?:a|an|one|two|three|half|small|medium|large|bowl|cup|of)\b|\b\d+(?:\.\d+)?\b/g,
+          " ",
+        )
+        .replace(/\b(bananas|apples|avocados|eggs)\b/g, (s: string) =>
+          s.slice(0, -1),
+        )
+        .replace(/\s+/g, " ")
+        .trim();
+      return canonical ? foods(canonical) : found;
+    },
   },
   resolve_food_default: {
     description:
@@ -123,13 +139,15 @@ const tools = {
   },
   update_logged_item: {
     description:
-      "Update a specifically identified logged item. Read current diary first and supply its latest meal version. Optional foodId replaces the product and nutrition snapshot. Never assume g equals ml.",
+      "Update a specifically identified logged item. Read current diary first and supply its latest meal version. Optional foodId replaces the product and nutrition snapshot. Never assume g equals ml. For a size-based adjustment, set quantitySource to ai_estimated and explain the assumption in quantityNotes.",
     schema: z.object({
       mealId: z.uuid(),
       itemId: z.uuid(),
       version: z.number().int().positive(),
       quantity: quantitySchema,
       foodId: z.uuid().optional(),
+      quantitySource: z.enum(["user_provided", "ai_estimated"]).optional(),
+      quantityNotes: z.string().max(1000).optional(),
     }),
     write: true,
     run: async (a: any, db: Query) =>

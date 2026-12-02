@@ -32,6 +32,8 @@ import {
 } from "@caloriee/core";
 import { api } from "./api";
 import { Mascot } from "./Mascot";
+import { MealCard } from "./MealCard";
+import type { Meal } from "@caloriee/core";
 type Props = {
   date: string;
   category: Category;
@@ -115,6 +117,10 @@ export function ChatPanel(p: Props) {
             : snapshot.messages;
         return {
           ...snapshot,
+          meals: {
+            ...(old?.id === snapshot.id ? old.meals : {}),
+            ...snapshot.meals,
+          },
           messages,
           hasMore:
             old?.id === snapshot.id &&
@@ -254,6 +260,7 @@ export function ChatPanel(p: Props) {
         old
           ? {
               ...old,
+              meals: { ...old.meals, ...data.meals },
               messages: [...data.messages, ...old.messages],
               hasMore: data.hasMore,
             }
@@ -425,6 +432,20 @@ export function ChatPanel(p: Props) {
                   {m.parts.map((part, index) =>
                     part.type === "text" ? (
                       <p key={index}>{part.text}</p>
+                    ) : part.type === "meal" ? (
+                      <MealCard
+                        key={index}
+                        mealId={part.mealId}
+                        meal={detail.meals[part.mealId]}
+                        onUpdate={(id, meal) =>
+                          setDetail((old) =>
+                            old
+                              ? { ...old, meals: { ...old.meals, [id]: meal } }
+                              : old,
+                          )
+                        }
+                        onDiaryChanged={() => change.current()}
+                      />
                     ) : (
                       <a
                         key={index}

@@ -38,7 +38,7 @@ try{
  await page.getByLabel('Assistant meal category').selectOption('snack');
  await page.getByRole('textbox',{name:'Message Caloriee'}).fill('Log 150 g of Greek yogurt and 30 g of berries');
  await page.getByRole('button',{name:'Send message',exact:true}).click();
- await page.getByText(/Added to snack:/).waitFor();
+ await page.getByText('Logged your meal.',{exact:true}).waitFor();
  d=await getDiary();assert.equal(d.meals.length,2);const aiMeal=d.meals.find(m=>m.category==='snack');assert.equal(aiMeal.items.length,2);assert.equal(aiMeal.items[0].quantity,150);
  conversationIds.add(await page.getByLabel('Conversation history').inputValue());
  await page.getByRole('textbox',{name:'Message Caloriee'}).fill('change banana to 160 g');

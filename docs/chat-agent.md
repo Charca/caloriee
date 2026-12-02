@@ -96,3 +96,17 @@ Use separate terminals for the servers. Browser tests default to ports 5174 and 
 ## Data retention
 
 Full chat messages, image attachments, protocol checkpoints, tool arguments, and results are persisted. The configured AI provider receives the context assembled for each turn, including recent images. Archiving hides a conversation and prevents new access through normal endpoints while retaining its records. A dedicated permanent deletion/account deletion workflow remains future work.
+
+## Default logging and editable meal cards
+
+Food names, descriptions and lists default to logging: `a banana` or `a banana, a bowl of berries, half an avocado` need no command prefix. Questions, plans, recipes, negations, preference changes and corrections have their own intent. Missing quantities become labeled estimates rather than a sequence of confirmation questions. Sizes modify quantities, not catalog food identity.
+
+The `estimate_food_quantity` tool provides consistent common-food portions. `log_meal` can also accept an omitted quantity with a `portionHint` for those foods. For other foods, the model supplies a labeled estimate. Stored quantities remain in g or ml; there is no portion table.
+
+On a successful logging tool call, the server commits an assistant message part `{type: "meal", mealId}` in the same transaction as the meal and idempotency result. This card remains available if the final provider response fails. Retrying cannot create an extra card or meal for that call.
+
+Conversation snapshots include a `meals` map hydrated from current owned diary records. Chat messages retain stable references rather than a second copy of nutrition. Removed meals resolve to null and render a removed-entry state.
+
+The chat card previews nutrition while its slider moves, saves on release or keyboard adjustment, and accepts exact numeric quantities. Product replacement and removal use the same existing item APIs as the diary. Canonical units are shown explicitly; switching from a food measured in g to one measured in ml starts from an explicit 100 ml rather than equating grams and milliliters. Optimistic version checks reject stale edits and refresh the card. UI edits require no AI call, and later agent edits read the latest diary values.
+
+The meal-card browser suite covers default lists, quantity assumptions, slider preview/save, reload persistence, size-only follow-ups, stale-edit conflicts, product replacement, removal, questions and mobile layout. It runs after the original browser suite through `npm run test:e2e`.

@@ -120,3 +120,5 @@ Assistant responses contain `{message, logged}`. `logged` also indicates success
 ## Persistent conversations
 
 Use the conversation/message/run endpoints documented in [the chat agent guide](chat-agent.md#endpoints) for multi-turn sessions. `/assistant` remains a compatibility endpoint; it creates a durable conversation keyed by its Idempotency-Key and waits for the result. New clients should submit messages and observe SSE snapshots instead.
+
+Conversation message parts also support `{type: "meal", mealId}`. The conversation response includes a `meals` map of current owned entries; deleted entries are null. `GET /meals/:id` returns a current single meal for card refreshes. The agent tool schema allows missing quantities with a portion hint, while the public `/meals` API continues to require explicit positive quantities.

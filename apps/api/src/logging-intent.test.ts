@@ -1,5 +1,6 @@
 import { describe, it, expect, afterAll, vi } from "vitest";
 import { randomUUID } from "node:crypto";
+import { callTool } from "./agent-tools";
 import { assistantPlan } from "./assistant";
 import {
   createConversation,
@@ -25,6 +26,14 @@ afterAll(async () => {
   await sql.end();
 });
 describe("default food logging and live meal references", () => {
+  it("treats size descriptions as portion hints during catalog search", async () => {
+    const results = await callTool(
+      "search_foods",
+      { query: "two large bananas" },
+      sql,
+    );
+    expect(Array.isArray(results)&&results.some((f: any) => f.name === "Banana")).toBe(true);
+  });
   it.each(["a banana", "I just ate a banana", "a large banana"])(
     "logs %s without requesting confirmation",
     async (text) => {
@@ -44,7 +53,9 @@ describe("default food logging and live meal references", () => {
     );
     expect(plan.action).toBe("log");
     if (plan.action === "log")
-      expect(plan.items.map(i=>i.quantity).sort((a,b)=>a-b)).toEqual([70,100,118]);
+      expect(plan.items.map((i) => i.quantity).sort((a, b) => a - b)).toEqual([
+        70, 100, 118,
+      ]);
   });
   it.each([
     "How many calories are in a banana?",

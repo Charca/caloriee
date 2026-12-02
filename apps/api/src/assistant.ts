@@ -150,7 +150,6 @@ export async function assistantPlan(
     }
   }
   const items: ItemInput[] = [];
-  const descriptions: string[] = [];
   const synonyms = foodAliases;
   for (const [name, aliases] of Object.entries(synonyms)) {
     const alias = aliases.find((a) => new RegExp(`\\b${a}\\b`).test(text));
@@ -189,9 +188,6 @@ export async function assistantPlan(
       quantitySource: estimated ? "ai_estimated" : "user_provided",
       quantityNotes: estimated ? estimate.notes : null,
     });
-    descriptions.push(
-      `${food.name}: ${quantity} ${food.unit}${estimated ? " (estimated)" : ""}`,
-    );
   }
   if (!items.length)
     return {
@@ -224,6 +220,9 @@ export async function assistantPlan(
     category,
     name: "Logged with Caloriee",
     items,
-    message: `Added to ${category}: ${descriptions.join("; ")}. You can adjust each quantity in your diary.`,
+    message:
+      items.length === 1
+        ? `Logged ${catalog.find((f) => f.id === items[0].foodId)?.name ?? "your food"}.`
+        : "Logged your meal.",
   };
 }

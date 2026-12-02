@@ -38,6 +38,10 @@ Weight tracking, native mobile applications, exercise tracking, nested recipes, 
 
 ## User behavior
 
+### Default logging intent
+
+Food descriptions and lists imply logging unless wording or conversation context identifies a question or another action. Missing quantities use labeled reasonable estimates. Log immediately and show a persisted editable meal card; avoid extra size and confirmation turns. Questions about food or diary totals, recipes, future plans, hypothetical examples, and preference changes do not create unintended logs. Corrections update the existing entry. Card sliders preview nutrition and save on release, using the same versioned item APIs as the diary.
+
 ### Resolve and log a food
 
 For “I ate 150 g of Greek yogurt and 30 g of mixed berries,” resolve each food to the user's default if available, calculate nutrition, and create one meal log with two items. Show which products were used.
