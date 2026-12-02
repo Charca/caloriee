@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { sql, DEFAULT_USER_ID as userId, type Query } from "@caloriee/db";
+import { sql, DEFAULT_USER_ID as userId, type Query,type Transaction } from "@caloriee/db";
 import {
   localDate,
   scaleNutrition,
@@ -282,7 +282,7 @@ export async function mutate(
   key: string | undefined,
   operation: string,
   payload: unknown,
-  fn: (db: Query) => Promise<unknown>,
+  fn: (db: Transaction) => Promise<unknown>,
 ) {
   if (!key || key.length > 160)
     throw new AppError(400, "An Idempotency-Key header is required");

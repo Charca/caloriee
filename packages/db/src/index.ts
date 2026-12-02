@@ -14,3 +14,5 @@ export const DEFAULT_USER_ID = "00000000-0000-4000-8000-000000000001";
 export type Db = typeof sql;
 
 export type Query = postgres.Sql<{}> | postgres.TransactionSql<{}>;
+
+export type Transaction = postgres.TransactionSql<{}>;
