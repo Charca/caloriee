@@ -10,13 +10,15 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test",
+    "test": "npm run test:setup && turbo run test",
     "db:migrate": "npm run migrate -w @caloriee/db",
     "db:seed": "npm run seed -w @caloriee/api",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "test:e2e": "node scripts/e2e.mjs",
-    "format": "prettier --write \"apps/**/*.{ts,tsx,css,json}\" \"packages/**/*.{ts,json}\""
+    "format": "prettier --write \"apps/**/*.{ts,tsx,css,json}\" \"packages/**/*.{ts,json}\"",
+    "test:setup": "node scripts/test-db.mjs",
+    "test:e2e:setup": "node scripts/test-db.mjs --e2e"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

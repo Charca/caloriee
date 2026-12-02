@@ -84,7 +84,7 @@ chatRoutes.post("/conversations/:id/runs/:runId/retry", async (c) => {
           409,
           "A later turn has already run. Send a new message to avoid replaying stale context.",
         );
-      await db`UPDATE agent_run SET status='queued',error=NULL,attempts=0,partial_text='',finished_at=NULL,lease_token=NULL,lease_until=NULL,updated_at=now() WHERE id=${runId}`;
+      await db`UPDATE agent_run SET status='queued',model=CASE WHEN model='local-helper' AND ${Boolean(process.env.AI_API_KEY)} THEN ${process.env.AI_MODEL ?? "gpt-4.1-mini"} ELSE model END,error=NULL,attempts=0,step_count=0,partial_text='',finished_at=NULL,lease_token=NULL,lease_until=NULL,updated_at=now() WHERE id=${runId}`;
       return { runId };
     }),
   );

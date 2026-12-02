@@ -2,15 +2,16 @@ import { sql } from "./service";
 import type { ProviderMessage } from "./agent-provider";
 export const CONTEXT_CHAR_BUDGET = 60000;
 // Preserve complete tool-call groups, never a dangling tool result. Older image bytes are retrieved
-// only for the current message; historical images stay visible in the UI through attachment IDs.
+// for the two most recent turns; older photos remain visible in the UI through attachment IDs.
 export function historyForModel(
   checkpoint: ProviderMessage[],
+  preserveImages = false,
 ): ProviderMessage[] {
   return checkpoint.map((m) => ({
     ...m,
-    content: Array.isArray(m.content)
+    content: Array.isArray(m?.content)
       ? m.content.map((p) =>
-          p.type === "image_url"
+          p.type === "image_url" && !preserveImages
             ? { type: "text", text: "[Photo attached in this earlier turn]" }
             : p,
         )
@@ -27,7 +28,7 @@ export async function contextHistory(
     await sql`SELECT r.id,r.status,r.checkpoint FROM agent_run r JOIN chat_message m ON m.id=r.user_message_id WHERE r.conversation_id=${conversationId} AND r.status IN ('completed','failed','cancelled') AND m.sequence>${c.summaryThroughSequence} AND m.sequence<(SELECT sequence FROM chat_message WHERE id=${userMessageId}) ORDER BY m.sequence DESC LIMIT 24`;
   let size = 0;
   const history: ProviderMessage[][] = [];
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
     const persisted =
       await sql`SELECT provider_call_id,result FROM agent_tool_call WHERE run_id=${row.id} AND status IN ('completed','failed')`;
     const recovered = [...row.checkpoint] as ProviderMessage[];
@@ -47,20 +48,18 @@ export async function contextHistory(
     const completedIds = new Set(
       recovered.filter((m) => m.role === "tool").map((m) => m.tool_call_id),
     );
-    const valid = recovered.flatMap((m) =>
-      m.tool_calls
-        ? m.tool_calls.every((t) => completedIds.has(t.id))
-          ? [m]
-          : []
-        : [m],
-    );
+    const valid = recovered.flatMap((m) => {
+      if (!m.tool_calls) return [m];
+      const finished = m.tool_calls.filter((t) => completedIds.has(t.id));
+      return finished.length ? [{ ...m, tool_calls: finished }] : [];
+    });
     if (row.status !== "completed")
       valid.push({
         role: "assistant",
         content: `[This earlier turn ${row.status}. Any successful tool results above were committed. Reread the diary before further actions.]`,
       });
-    const items = historyForModel(valid);
-    const length = JSON.stringify(items).length;
+    const items = historyForModel(valid, index < 2);
+    const length = JSON.stringify(historyForModel(valid)).length;
     if (size + length > CONTEXT_CHAR_BUDGET) break;
     history.unshift(items);
     size += length;
@@ -71,7 +70,7 @@ export async function compactConversation(id: string) {
   const [c] =
     await sql`SELECT summary,summary_through_sequence FROM conversation WHERE id=${id}`;
   const rows =
-    await sql`SELECT m.sequence,r.checkpoint FROM agent_run r JOIN chat_message m ON m.id=r.user_message_id WHERE r.conversation_id=${id} AND r.status IN ('completed','failed','cancelled') AND m.sequence>${c.summaryThroughSequence} ORDER BY m.sequence`;
+    await sql`SELECT m.sequence,m.parts AS user_parts,r.checkpoint FROM agent_run r JOIN chat_message m ON m.id=r.user_message_id WHERE r.conversation_id=${id} AND r.status IN ('completed','failed','cancelled') AND m.sequence>${c.summaryThroughSequence} ORDER BY m.sequence`;
   const size = rows.reduce(
     (n, r) => n + JSON.stringify(historyForModel(r.checkpoint)).length,
     0,
@@ -91,10 +90,10 @@ export async function compactConversation(id: string) {
   if (!older.length) return;
   const entries = older.map((r) => {
     const items = r.checkpoint as ProviderMessage[];
-    const text = (m: ProviderMessage) =>
-      typeof m.content === "string"
+    const text = (m: ProviderMessage | undefined) =>
+      typeof m?.content === "string"
         ? m.content
-        : Array.isArray(m.content)
+        : Array.isArray(m?.content)
           ? m.content
               .filter((p) => p.type === "text")
               .map((p) => p.text)
@@ -102,7 +101,13 @@ export async function compactConversation(id: string) {
           : "";
     return JSON.stringify({
       throughSequence: r.sequence,
-      user: text(items[0]).slice(0, 1000),
+      user: (
+        text(items[0]) ||
+        r.userParts
+          .filter((p: any) => p.type === "text")
+          .map((p: any) => p.text)
+          .join(" ")
+      ).slice(0, 1000),
       reply: text(items.at(-1)!).slice(0, 1500),
       tools: items
         .filter((m) => m.tool_calls)

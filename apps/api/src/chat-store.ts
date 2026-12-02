@@ -67,14 +67,15 @@ export async function submitMessage(conversationId: string, raw: unknown) {
     if (prior) {
       const text = prior.parts.find((p: ChatPart) => p.type === "text")?.text;
       const [attachment] =
-        await db`SELECT data FROM chat_attachment WHERE message_id=${prior.userMessageId}`;
+        await db`SELECT data,mime_type FROM chat_attachment WHERE message_id=${prior.userMessageId}`;
       const imageHash = (data: Buffer | string) =>
         createHash("sha256").update(data).digest("hex");
       const sameImage =
         Boolean(attachment) === Boolean(input.image) &&
         (!attachment ||
-          imageHash(attachment.data) ===
-            imageHash(Buffer.from(input.image!.split(",")[1], "base64")));
+          (input.image!.startsWith(`data:${attachment.mimeType};`) &&
+            imageHash(attachment.data) ===
+              imageHash(Buffer.from(input.image!.split(",")[1], "base64"))));
       if (
         text !== input.message ||
         prior.diaryDate.toISOString().slice(0, 10) !== input.date ||

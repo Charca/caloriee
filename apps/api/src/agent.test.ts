@@ -146,3 +146,61 @@ describe("multi-turn agent", () => {
     }
   });
 });
+
+it("assembles streamed tool arguments before exposing a complete call", async () => {
+  const { modelTurn } = await import("./agent-provider");
+  const chunks = [
+    {
+      choices: [
+        {
+          delta: {
+            tool_calls: [
+              {
+                index: 0,
+                id: "streamed-call",
+                type: "function",
+                function: { name: "get_diary", arguments: '{"date":' },
+              },
+            ],
+          },
+        },
+      ],
+    },
+    {
+      choices: [
+        {
+          delta: {
+            tool_calls: [
+              { index: 0, function: { arguments: '"2098-08-02"}' } },
+            ],
+          },
+        },
+      ],
+    },
+  ];
+  const wire =
+    chunks.map((c) => "data: " + JSON.stringify(c) + "\n\n").join("") +
+    "data: [DONE]\n\n";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () =>
+        new Response(wire, {
+          headers: { "Content-Type": "text/event-stream" },
+        }),
+    ),
+  );
+  try {
+    const result = await modelTurn(
+      [{ role: "user", content: "Read my diary" }],
+      "test-model",
+      async () => {},
+    );
+    expect(result.tool_calls?.[0].function.arguments).toBe(
+      '{"date":"2098-08-02"}',
+    );
+    expect(result.tool_calls?.[0].id).toBe("streamed-call");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
