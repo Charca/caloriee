@@ -1,0 +1,43 @@
+{
+  "tasks": {
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "dist/**"
+      ]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "typecheck": {
+      "dependsOn": [
+        "^typecheck"
+      ]
+    },
+    "test": {
+      "dependsOn": [
+        "^build"
+      ],
+      "cache": false
+    },
+    "@caloriee/core#build": {
+      "outputs": []
+    },
+    "@caloriee/db#build": {
+      "outputs": []
+    }
+  },
+  "globalEnv": [
+    "DATABASE_URL",
+    "AI_API_KEY",
+    "AI_BASE_URL",
+    "AI_MODEL",
+    "USDA_API_KEY",
+    "PORT",
+    "ALLOW_DEFAULT_USER",
+    "API_HOST"
+  ]
+}

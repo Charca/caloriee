@@ -1,0 +1,16 @@
+{
+  "name": "@caloriee/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "migrate": "tsx src/migrate.ts"
+  },
+  "dependencies": {
+    "postgres": "^3.4.7",
+    "dotenv": "^17.0.0"
+  }
+}
