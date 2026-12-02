@@ -204,3 +204,61 @@ it("assembles streamed tool arguments before exposing a complete call", async ()
     vi.unstubAllGlobals();
   }
 });
+
+it("preserves provider protocol keys across PostgreSQL round trips and subsequent turns", async () => {
+  const { executionContext } = await import("./agent");
+  const protocol = {
+    role: "assistant" as const,
+    content: null,
+    tool_calls: [
+      {
+        id: "persisted-call",
+        type: "function" as const,
+        function: { name: "get_diary", arguments: JSON.stringify({ date }) },
+      },
+    ],
+  };
+  const payload = {
+    messages: [
+      protocol,
+      { role: "tool", tool_call_id: "persisted-call", content: "{}" },
+      {
+        role: "user",
+        content: [
+          {
+            type: "image_url",
+            image_url: { url: "data:image/png;base64,aGVsbG8=" },
+          },
+        ],
+      },
+    ],
+  };
+  const [row] = await sql`SELECT ${sql.json(payload)} AS protocol_payload`;
+  expect(row.protocolPayload).toEqual(payload);
+  const c = await createConversation();
+  ids.push(c.id);
+  const prior = await submitMessage(c.id, {
+    clientMessageId: randomUUID(),
+    message: "Check my diary",
+    date,
+    category: "snack",
+  });
+  await sql`UPDATE agent_run SET status='completed',checkpoint=${sql.json([payload.messages[0], payload.messages[1], { role: "assistant", content: "Ready." }])} WHERE id=${prior.runId}`;
+  const next = await submitMessage(c.id, {
+    clientMessageId: randomUUID(),
+    message: "And now?",
+    date,
+    category: "snack",
+  });
+  const context = await executionContext(await runRow(next.runId));
+  expect(
+    context.find((m) => m.role === "assistant" && m.tool_calls)?.tool_calls?.[0]
+      .id,
+  ).toBe("persisted-call");
+  expect(context.find((m) => m.role === "tool")?.tool_call_id).toBe(
+    "persisted-call",
+  );
+  expect(context.some((m) => "toolCalls" in m || "toolCallId" in m)).toBe(
+    false,
+  );
+});
