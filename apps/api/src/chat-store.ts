@@ -3,6 +3,7 @@ import { z } from "zod";
 import { submitMessageSchema, type ChatPart } from "@caloriee/core/chat";
 import { sql, userId, AppError } from "./service";
 import type { Query } from "@caloriee/db";
+import type { ConversationDetail, ChatMessage, AgentRun } from "@caloriee/core";
 export async function ownConversation(
   id: string,
   db: Query = sql,
@@ -18,9 +19,11 @@ export async function ownConversation(
 export async function listConversations() {
   return sql`SELECT id,title,created_at,updated_at FROM conversation WHERE user_id=${userId} AND archived_at IS NULL ORDER BY updated_at DESC,id DESC LIMIT 100`;
 }
-export async function createConversation() {
+export async function createConversation(requestedId?: string) {
+  if (requestedId) z.uuid().parse(requestedId);
   const [c] =
-    await sql`INSERT INTO conversation(user_id) VALUES(${userId}) RETURNING id,title,created_at,updated_at`;
+    await sql`INSERT INTO conversation(id,user_id) VALUES(COALESCE(${requestedId ?? null}::uuid,gen_random_uuid()),${userId}) ON CONFLICT(id) DO UPDATE SET updated_at=conversation.updated_at WHERE conversation.user_id=${userId} AND conversation.archived_at IS NULL RETURNING id,title,created_at,updated_at`;
+  if (!c) throw new AppError(404, "Conversation not found");
   return c;
 }
 export async function appendMessage(
@@ -36,7 +39,10 @@ export async function appendMessage(
     await db`INSERT INTO chat_message(conversation_id,sequence,role,parts,client_message_id) VALUES(${conversationId},${c.nextSequence},${role},${db.json(parts)},${clientMessageId}) RETURNING *`;
   return m;
 }
-export async function conversationDetail(id: string, before?: number) {
+export async function conversationDetail(
+  id: string,
+  before?: number,
+): Promise<ConversationDetail> {
   const c = await ownConversation(id);
   const rows =
     await sql`SELECT id,sequence,role,parts,created_at FROM chat_message WHERE conversation_id=${id} AND sequence<${before ?? 2147483647} ORDER BY sequence DESC LIMIT 61`;
@@ -47,8 +53,8 @@ export async function conversationDetail(id: string, before?: number) {
     title: c.title,
     createdAt: c.createdAt,
     updatedAt: c.updatedAt,
-    messages: rows.slice(0, 60).reverse(),
-    runs,
+    messages: rows.slice(0, 60).reverse() as ChatMessage[],
+    runs: runs as unknown as AgentRun[],
     hasMore: rows.length > 60,
   };
 }

@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import { sql, DEFAULT_USER_ID as userId, type Query,type Transaction } from "@caloriee/db";
+import {
+  sql,
+  DEFAULT_USER_ID as userId,
+  type Query,
+  type Transaction,
+} from "@caloriee/db";
 import {
   localDate,
   scaleNutrition,

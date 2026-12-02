@@ -4,6 +4,7 @@ import { sql, userId, diaryNoon } from "./service";
 import { randomUUID } from "node:crypto";
 vi.stubEnv("AI_API_KEY", "");
 const prefix = `test-${randomUUID()}-`;
+const conversationIds: string[] = [];
 const foodIds: string[] = [],
   mealIds: string[] = [],
   savedIds: string[] = [];
@@ -18,7 +19,9 @@ async function request(
     headers: { "Content-Type": "application/json", "Idempotency-Key": key },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
-  return { status: response.status, data: (await response.json()) as any };
+  const data = (await response.json()) as any;
+  if (data.conversationId) conversationIds.push(data.conversationId);
+  return { status: response.status, data };
 }
 async function newFood(unit: "g" | "ml" = "g", fat: number | null = 2) {
   const { data, status } = await request("/foods", {
@@ -40,6 +43,13 @@ afterAll(async () => {
   for (const id of [...foodIds].reverse()) {
     await sql`DELETE FROM food_barcode WHERE food_id=${id}`;
     await sql`DELETE FROM food WHERE id=${id}`;
+  }
+  for (const id of new Set(conversationIds)) {
+    const runs =
+      await sql`SELECT id FROM agent_run WHERE conversation_id=${id}`;
+    for (const r of runs)
+      await sql`DELETE FROM mutation_request WHERE idempotency_key LIKE ${"agent:" + r.id + ":%"}`;
+    await sql`DELETE FROM conversation WHERE id=${id}`;
   }
   vi.unstubAllEnvs();
   await sql.end();

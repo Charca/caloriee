@@ -39,7 +39,7 @@ import {
   importCandidate,
   extractLabel,
 } from "./providers";
-import { assistantPlan } from "./assistant";
+import { legacyAssistant } from "./assistant-compat";
 import { chatRoutes } from "./chat-routes";
 export const app = new Hono();
 app.use(
@@ -293,64 +293,11 @@ app.post("/api/targets", async (c) => {
     ),
   );
 });
-app.post("/api/assistant", async (c) => {
-  const input = z
-    .object({
-      message: z.string().trim().min(1).max(4000),
-      date: dateSchema,
-      category: z.enum(categories),
-      image: z
-        .string()
-        .max(7_000_000)
-        .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/)
-        .optional(),
-    })
-    .parse(await c.req.json());
-  const result = await mutate(
-    c.req.header("Idempotency-Key"),
-    "assistant",
-    input,
-    async (db) => {
-      const plan = await assistantPlan(
-        input.message,
-        input.date,
-        input.category,
-        input.image,
-      );
-      if (plan.action === "reply")
-        return { message: plan.message, logged: false };
-      if (plan.action === "update" || plan.action === "remove") {
-        if (plan.action === "update")
-          await updateLoggedItem(db, plan.mealId, plan.itemId, plan);
-        else await removeLoggedItem(db, plan.mealId, plan.itemId, plan.version);
-        return { message: plan.message, logged: true };
-      }
-      if (plan.action === "saved") {
-        await logSaved(
-          plan.savedMealId,
-          input.date,
-          plan.category,
-          plan.servings,
-          "assistant",
-          db,
-        );
-        return { message: plan.message, logged: true };
-      }
-      await createMeal(
-        mealInputSchema.parse({
-          date: input.date,
-          category: plan.category,
-          name: plan.name,
-          items: plan.items,
-          channel: "assistant",
-        }),
-        db,
-      );
-      return { message: plan.message, logged: true };
-    },
-  );
-  return c.json(result);
-});
+app.post("/api/assistant", async (c) =>
+  c.json(
+    await legacyAssistant(c.req.header("Idempotency-Key"), await c.req.json()),
+  ),
+);
 app.get("/api/history", async (c) => {
   const end = dateSchema.parse(c.req.query("end"));
   const rows =
