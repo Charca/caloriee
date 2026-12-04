@@ -56,6 +56,28 @@ Turborepo coordinates development, builds, type checks, and tests. npm workspace
 
 Barcode lookup and product search work without a key. `OFF_USER_AGENT` identifies the application; set an appropriate contact identifier when using it beyond local testing. Search is submitted explicitly rather than on every keystroke. Selected products are retained locally; repeated barcode lookups can work without contacting the provider.
 
+#### Local product catalog
+
+Caloriee can search and look up barcodes from a local PostgreSQL catalog, separate from personal foods and diary records. Download the compressed CSV once, then import it from the repository root:
+
+```sh
+mkdir -p data/openfoodfacts
+curl --fail --location --continue-at - --output data/openfoodfacts/products.csv.gz \
+  https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz
+npm run db:migrate
+npm run off:import
+```
+
+Set `OFF_MODE=local` in `.env` and restart the API to use the catalog entirely offline. In local mode, an unmatched search returns no results and an unknown barcode returns a local not-found message. Set `OFF_MODE=hybrid` (also the default when unset) to allow online OFF fallback when the local catalog has no matching result. USDA search remains an independent online service.
+
+The importer streams gzip/tab-separated CSV through PostgreSQL COPY, so it does not need a decompressed file or the whole dataset in memory. It imports all named products with valid 8–14 digit barcodes that fit Caloriee's name limit. NUL characters unsupported by PostgreSQL are removed from product names and brands. Invalid or absent nutrient values remain unknown; valid zeroes stay zero. Names, brands, units, calories, protein, carbohydrates, and fat are retained, with a barcode index and full-text name/brand index. Search matches whole words in any order, without stemming. Images are not downloaded.
+
+**CSV unit limitation:** the standard export omits `nutrition_data_per`. An explicit volume in the serving size (or package quantity when serving size is absent) selects ml; otherwise the importer defaults to g. Review the basis against the label, especially for liquids, powders and prepared products. The import does not infer density or convert grams into milliliters.
+
+To refresh, download a newer snapshot and run `npm run off:import` again. An alternate `.csv` or `.csv.gz` path can be supplied with `npm run off:import -- /path/to/export.csv.gz`. The importer loads staging data first, then publishes the complete replacement transactionally; errors preserve the previous catalog. Searches may wait during the final publication/index build. Refreshing does not overwrite already selected foods, diary snapshots, or personal corrections. Select a product to retain it in the ordinary food library with OFF attribution and the ODbL license.
+
+`off_catalog_import` records the last successful import time, product count, and source filename. The download is ignored by Git. Allow additional disk space for PostgreSQL data, indexes, and staging during refreshes. No automatic refresh is scheduled.
+
 Open Food Facts data is community-contributed and may have missing fields. Review product identity, nutrition, and whether values are per 100 g or per 100 ml. Unknown nutrients remain unknown; the diary marks affected subtotals incomplete.
 
 ### USDA FoodData Central

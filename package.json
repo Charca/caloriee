@@ -18,7 +18,8 @@
     "test:e2e": "node scripts/e2e.mjs && node scripts/chat-cards.e2e.mjs",
     "format": "prettier --write \"apps/**/*.{ts,tsx,css,json}\" \"packages/**/*.{ts,json}\"",
     "test:setup": "node scripts/test-db.mjs",
-    "test:e2e:setup": "node scripts/test-db.mjs --e2e"
+    "test:e2e:setup": "node scripts/test-db.mjs --e2e",
+    "off:import": "tsx packages/db/src/import-off.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

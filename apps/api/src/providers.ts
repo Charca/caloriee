@@ -19,7 +19,13 @@ async function fetchJSON(url: string, headers?: Record<string, string>) {
       headers,
       signal: AbortSignal.timeout(12000),
     });
-  } catch {
+  } catch (error) {
+    const code = (error as { cause?: { code?: string } })?.cause?.code;
+    if (code === "ENOTFOUND" || code === "EAI_AGAIN")
+      throw new AppError(
+        502,
+        `Cannot resolve ${new URL(url).hostname}. Check your network DNS settings. Your local foods still work.`,
+      );
     throw new AppError(
       502,
       "The food provider is unavailable. Your local foods still work.",
@@ -74,6 +80,14 @@ export async function barcodeLookup(barcode: string) {
   const result =
     await sql`SELECT f.* FROM food f JOIN food_barcode b ON b.food_id=f.id WHERE b.barcode=${normalized} AND f.owner_user_id IS NULL LIMIT 1`;
   if (result.length) return { food: mapFood(result[0]) };
+  const [local] =
+    await sql`SELECT * FROM off_catalog WHERE barcode=${normalized}`;
+  if (local) return { candidate: catalogCandidate(local) };
+  if (process.env.OFF_MODE === "local")
+    throw new AppError(
+      404,
+      "Barcode not found in the local catalog. You can add the label manually.",
+    );
   const data = await fetchJSON(
     `https://world.openfoodfacts.org/api/v2/product/${normalized}.json`,
     {
@@ -88,11 +102,40 @@ export async function barcodeLookup(barcode: string) {
     );
   return { candidate: offFood(data.product) };
 }
+function catalogCandidate(row: any): Candidate {
+  return {
+    ...foodSchema.parse({
+      name: row.name,
+      brand: row.brand,
+      unit: row.unit,
+      emoji: "📦",
+      nutrition: {
+        calories: row.calories,
+        protein: row.protein,
+        carbs: row.carbs,
+        fat: row.fat,
+      },
+    }),
+    provider: "open_food_facts",
+    externalId: row.barcode,
+    barcode: row.barcode,
+    sourceUrl: `https://world.openfoodfacts.org/product/${row.barcode}`,
+    sourceLicense: "ODbL-1.0",
+  };
+}
 const searchCache = new Map<string, { until: number; data: Candidate[] }>();
 export async function searchProvider(
   provider: string,
   query: string,
 ): Promise<Candidate[]> {
+  if (provider === "open_food_facts") {
+    const rows = await sql`SELECT * FROM off_catalog
+      WHERE search_vector @@ plainto_tsquery('simple', ${query})
+      ORDER BY ts_rank(search_vector, plainto_tsquery('simple', ${query})) DESC, barcode
+      LIMIT 15`;
+    if (rows.length || process.env.OFF_MODE === "local")
+      return rows.map(catalogCandidate);
+  }
   const cacheKey = provider + ":" + query.toLowerCase();
   const cached = searchCache.get(cacheKey);
   if (cached && cached.until > Date.now()) return cached.data;

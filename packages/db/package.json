@@ -10,7 +10,8 @@
     "migrate": "tsx src/migrate.ts"
   },
   "dependencies": {
-    "postgres": "^3.4.7",
-    "dotenv": "^17.0.0"
+    "csv-parse": "^7.0.3",
+    "dotenv": "^17.0.0",
+    "postgres": "^3.4.7"
   }
 }

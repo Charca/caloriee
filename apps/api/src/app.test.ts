@@ -305,6 +305,7 @@ describe("PostgreSQL-backed API", () => {
     );
   });
   it("normalizes and durably imports an Open Food Facts barcode result", async () => {
+    vi.stubEnv("OFF_MODE", "hybrid");
     vi.stubGlobal(
       "fetch",
       vi.fn(
@@ -347,6 +348,71 @@ describe("PostgreSQL-backed API", () => {
       expect(cached.data.food.id).toBe(imported.data.id);
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+  it("searches and imports the local OFF catalog without contacting the network", async () => {
+    vi.stubEnv("OFF_MODE", "local");
+    const fetch = vi.fn(() => {
+      throw new Error("Network must not be used");
+    });
+    vi.stubGlobal("fetch", fetch);
+    const barcode = "9999999999998";
+    try {
+      await sql`INSERT INTO off_catalog(barcode,name,brand,unit,calories,protein,carbs,fat)
+        VALUES(${barcode},'CalorieeFixture Cocoa','Fixture Brand','ml',42,null,5,0)`;
+      const result = await request(
+        "/foods/search?provider=open_food_facts&q=calorieefixture%20cocoa",
+      );
+      expect(result.status).toBe(200);
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0]).toMatchObject({
+        barcode,
+        unit: "ml",
+        sourceLicense: "ODbL-1.0",
+        nutrition: { calories: 42, protein: null, carbs: 5, fat: 0 },
+      });
+      const lookup = await request(`/foods/barcode/${barcode}`);
+      expect(lookup.data.candidate).toEqual(result.data[0]);
+      const imported = await request("/foods/import", lookup.data.candidate);
+      expect(imported.status).toBe(201);
+      foodIds.push(imported.data.id);
+      expect(imported.data.nutrition.protein).toBeNull();
+      expect((await request(`/foods/barcode/${barcode}`)).data.food.id).toBe(
+        imported.data.id,
+      );
+      expect(
+        (
+          await request(
+            "/foods/search?provider=open_food_facts&q=calorieenomatch",
+          )
+        ).data,
+      ).toEqual([]);
+      expect((await request("/foods/barcode/9999999999997")).status).toBe(404);
+      expect(fetch).not.toHaveBeenCalled();
+    } finally {
+      await sql`DELETE FROM off_catalog WHERE barcode=${barcode}`;
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+  it("reports provider DNS failures without exposing the API key", async () => {
+    vi.stubEnv("USDA_API_KEY", "private-test-key");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("fetch failed", { cause: { code: "ENOTFOUND" } });
+      }),
+    );
+    try {
+      const result = await request(
+        "/foods/search?provider=usda&q=dnsfailurefixture",
+      );
+      expect(result.status).toBe(502);
+      expect(result.data.error).toContain("Cannot resolve api.nal.usda.gov");
+      expect(result.data.error).not.toContain("private-test-key");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
     }
   });
   it("validates dates and quantities before mutation", async () => {

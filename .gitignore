@@ -8,3 +8,4 @@ coverage/
 output/
 .DS_Store
 .playwright-cli/
+data/openfoodfacts/
