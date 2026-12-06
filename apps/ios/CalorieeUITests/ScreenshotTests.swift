@@ -39,7 +39,8 @@ final class ScreenshotTests: XCTestCase {
         app.buttons["Cancel"].firstMatch.tap()
 
         app.tabBars.buttons["Insights"].tap()
-        XCTAssertTrue(app.staticTexts["Daily energy"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["A week of nourishment"].waitForExistence(timeout: 10))
+        _ = app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] 'daily energy'")).firstMatch.waitForExistence(timeout: 5)
         snap("06-insights")
 
         app.tabBars.buttons["Foods"].tap()

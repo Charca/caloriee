@@ -89,14 +89,13 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p screenshots
-          xcodebuild test \
+          TEST_RUNNER_SCREENSHOT_DIR="$PWD/screenshots" xcodebuild test \
             -project Caloriee.xcodeproj \
             -scheme Caloriee \
             -destination "id=$UDID" \
             -only-testing:CalorieeUITests \
             -derivedDataPath build \
-            -resultBundlePath build/UITour.xcresult \
-            TEST_RUNNER_SCREENSHOT_DIR="$PWD/screenshots"
+            -resultBundlePath build/UITour.xcresult
       - uses: actions/upload-artifact@v4
         if: always()
         with:
