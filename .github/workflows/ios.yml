@@ -1,0 +1,110 @@
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/ios/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    paths:
+      - "apps/ios/**"
+      - ".github/workflows/ios.yml"
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kit-linux:
+    name: CalorieeKit tests (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.0
+    defaults:
+      run:
+        working-directory: apps/ios/CalorieeKit
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+
+  app:
+    name: Build app (iOS Simulator)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+      - name: CalorieeKit tests (macOS)
+        working-directory: apps/ios/CalorieeKit
+        run: swift test
+      - name: Build
+        working-directory: apps/ios
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Caloriee.xcodeproj \
+            -scheme Caloriee \
+            -configuration Debug \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO
+
+  screenshots:
+    name: UI tour and screenshots (iOS Simulator)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Select Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+      - name: Start PostgreSQL
+        run: |
+          brew install postgresql@16
+          PG="$(brew --prefix postgresql@16)/bin"
+          brew services start postgresql@16
+          for i in $(seq 1 30); do "$PG/pg_isready" -h 127.0.0.1 && break; sleep 1; done
+          "$PG/psql" -h 127.0.0.1 -d postgres -c "CREATE USER caloriee WITH PASSWORD 'caloriee' SUPERUSER;"
+          "$PG/psql" -h 127.0.0.1 -d postgres -c "CREATE DATABASE caloriee OWNER caloriee;"
+      - name: Start seeded API
+        run: |
+          npm ci
+          sed 's#127.0.0.1:55433#127.0.0.1:5432#' .env.example > .env
+          npm run db:migrate
+          npm run db:seed
+          (cd apps/api && ALLOW_DEFAULT_USER=true nohup npx tsx src/index.ts > /tmp/api.log 2>&1 &)
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:3001/api/health && break; sleep 1; done
+          node apps/ios/scripts/seed-week.mjs
+      - name: Boot simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r in sorted(d, reverse=True) if 'iOS' in r for x in d[r] if x['name'] in ('iPhone 16 Pro','iPhone 16','iPhone 15 Pro')))")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID"
+          xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularBars 4 --batteryState charged --batteryLevel 100
+      - name: Run UI tour
+        working-directory: apps/ios
+        run: |
+          set -o pipefail
+          mkdir -p screenshots
+          TEST_RUNNER_SCREENSHOT_DIR="$PWD/screenshots" xcodebuild test \
+            -project Caloriee.xcodeproj \
+            -scheme Caloriee \
+            -destination "id=$UDID" \
+            -only-testing:CalorieeUITests \
+            -derivedDataPath build \
+            -resultBundlePath build/UITour.xcresult
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-screenshots
+          path: apps/ios/screenshots
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ui-tour-result
+          path: |
+            apps/ios/build/UITour.xcresult
+            /tmp/api.log
