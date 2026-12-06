@@ -16,3 +16,4 @@ apps/ios/**/.swiftpm/
 xcuserdata/
 *.xcuserstate
 DerivedData/
+apps/ios/screenshots/

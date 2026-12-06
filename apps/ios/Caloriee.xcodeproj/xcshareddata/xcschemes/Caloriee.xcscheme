@@ -34,6 +34,16 @@
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "A10000000000000000000022"
+               BuildableName = "CalorieeUITests.xctest"
+               BlueprintName = "CalorieeUITests"
+               ReferencedContainer = "container:Caloriee.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "CalorieeKitTests"
                BuildableName = "CalorieeKitTests"
                BlueprintName = "CalorieeKitTests"
