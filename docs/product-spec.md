@@ -7,7 +7,7 @@ Caloriee is a web application for logging food, tracking calories and macros, an
 
 ## Implementation decisions
 
-The initial implementation uses an npm-workspaces Turborepo with a React and Vite web app, a Hono API, and PostgreSQL. Authentication is deferred at the user's request; local testing uses the seeded default user. The production authentication requirements below remain future scope. See [the setup guide](../README.md) and [API reference](api.md) for current capabilities and configuration.
+The initial implementation uses an npm-workspaces Turborepo with a React and Vite web app, a Hono API, and PostgreSQL. Authentication is deferred at the user's request; local testing uses the seeded default user. A native SwiftUI iOS client in `apps/ios` uses the same API; its first version omits the assistant. The production authentication requirements below remain future scope. See [the setup guide](../README.md) and [API reference](api.md) for current capabilities and configuration.
 
 ## Scope
 
@@ -23,7 +23,7 @@ V1 includes:
 - Meal logging, editing, and deletion through both the interface and assistant.
 - AI quantity estimates and, when necessary, estimated meal nutrition.
 
-Weight tracking, native mobile applications, exercise tracking, nested recipes, and automatic calorie target recommendations are outside v1. UI layouts will be specified separately.
+Weight tracking, exercise tracking, nested recipes, and automatic calorie target recommendations are outside v1. UI layouts will be specified separately.
 
 ## Core decisions
 

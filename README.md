@@ -27,6 +27,7 @@ Authentication is deliberately deferred. `ALLOW_DEFAULT_USER=true` explicitly en
 apps/
   web/          React, Vite, Lucide icons, responsive light and dark themes
   api/          Hono routes, application services, provider adapters, assistant
+  ios/          Native SwiftUI app and CalorieeKit Swift package (no assistant yet)
 packages/
   core/         Shared Zod contracts, types, decimal nutrition calculations
   db/           PostgreSQL client and versioned SQL migrations
@@ -34,7 +35,7 @@ scripts/
   e2e.mjs       Browser smoke test against running development servers
 ```
 
-Turborepo coordinates development, builds, type checks, and tests. npm workspaces link the packages. The API is bundled with esbuild; Vite builds the web client.
+The iOS app is built with Xcode rather than npm; see [its README](apps/ios/README.md). Turborepo coordinates development, builds, type checks, and tests for the TypeScript packages. npm workspaces link the packages. The API is bundled with esbuild; Vite builds the web client.
 
 ## Features
 
