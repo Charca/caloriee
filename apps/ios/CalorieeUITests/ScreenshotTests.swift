@@ -6,7 +6,7 @@ final class ScreenshotTests: XCTestCase {
     private var app: XCUIApplication!
 
     override func setUpWithError() throws {
-        continueAfterFailure = false
+        continueAfterFailure = true
     }
 
     func testLightModeTour() throws {
@@ -16,9 +16,9 @@ final class ScreenshotTests: XCTestCase {
         app.swipeUp()
         snap("02-today-meals")
 
-        let banana = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Banana'")).firstMatch
-        XCTAssertTrue(banana.waitForExistence(timeout: 10))
-        banana.tap()
+        let chicken = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Chicken breast'")).firstMatch
+        XCTAssertTrue(chicken.waitForExistence(timeout: 10))
+        chicken.tap()
         XCTAssertTrue(app.navigationBars["Edit entry"].waitForExistence(timeout: 5))
         snap("03-edit-entry")
         app.buttons["Cancel"].tap()
