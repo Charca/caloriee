@@ -9,3 +9,10 @@ output/
 .DS_Store
 .playwright-cli/
 data/openfoodfacts/
+# iOS
+apps/ios/build/
+apps/ios/**/.build/
+apps/ios/**/.swiftpm/
+xcuserdata/
+*.xcuserstate
+DerivedData/
