@@ -28,7 +28,7 @@ final class ScreenshotTests: XCTestCase {
         let apple = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Apple'")).firstMatch
         XCTAssertTrue(apple.waitForExistence(timeout: 10))
         apple.tap()
-        app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Egg, cooked'")).firstMatch.tap()
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Avocado'")).firstMatch.tap()
         snap("04-add-food")
         let plate = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Your plate'")).firstMatch
         XCTAssertTrue(plate.waitForExistence(timeout: 5))

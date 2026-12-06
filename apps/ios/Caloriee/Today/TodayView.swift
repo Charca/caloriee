@@ -68,6 +68,10 @@ struct TodayView: View {
                 GreetingHeader(name: store.displayName, isToday: store.isToday)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+            }
+            .listSectionSpacing(4)
+
+            Section {
                 DailySummaryCard(diary: diary) { sheet = .goals }
                     .listRowInsets(EdgeInsets())
             }
